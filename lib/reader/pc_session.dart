@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -60,6 +61,14 @@ class PcSession {
     final token = _token();
     final uri   = Uri.parse('$_scheme://$_relayHost/ws?token=$token&role=host');
     final ch    = WebSocketChannel.connect(uri);
+    await ch.ready;
+    return PcSession._(token: token, channel: ch);
+  }
+
+  /// Connects as host for an existing token (phone scanned the PC's QR).
+  static Future<PcSession> fromToken(String token) async {
+    final uri = Uri.parse('$_scheme://$_relayHost/ws?token=$token&role=host');
+    final ch  = WebSocketChannel.connect(uri);
     await ch.ready;
     return PcSession._(token: token, channel: ch);
   }
@@ -253,6 +262,84 @@ class _PcSessionSheetState extends State<PcSessionSheet> {
                     const Icon(Icons.copy_outlined, size: 15),
                   ],
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Camera sheet — phone scans the QR shown at /<host>/scan
+// Returns the token string when a valid Marginalia read URL is detected.
+// ─────────────────────────────────────────────────────────────────────────────
+
+class PcScannerSheet extends StatefulWidget {
+  const PcScannerSheet({super.key});
+
+  @override
+  State<PcScannerSheet> createState() => _PcScannerSheetState();
+}
+
+class _PcScannerSheetState extends State<PcScannerSheet> {
+  bool _done = false;
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_done) return;
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue;
+      if (raw == null) continue;
+      final uri = Uri.tryParse(raw);
+      if (uri == null) continue;
+      final segs = uri.pathSegments;
+      final idx  = segs.indexOf('read');
+      if (idx >= 0 && idx + 1 < segs.length && segs[idx + 1].isNotEmpty) {
+        _done = true;
+        Navigator.of(context).pop(segs[idx + 1]);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.65,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.md, Space.sm),
+              child: Row(
+                children: [
+                  Text('Scan PC QR', style: Theme.of(context).textTheme.titleMedium),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, 0),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.lg),
+                  child: MobileScanner(onDetect: _onDetect),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, Space.md, 0, Space.lg),
+              child: Text(
+                'Open $_relayHost/scan on your PC, then scan the QR',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
               ),
             ),
           ],
