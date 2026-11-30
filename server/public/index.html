@@ -10,38 +10,33 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <style>
     :root {
-      --bg: #f4f2ef;
+      --bg:      #efecea;
       --surface: #ffffff;
-      --ink: #1b1917;
-      --muted: #6b6865;
-      --subtle: #9b9794;
-      --border: #e0ddd9;
-      --accent: #2563eb;
-      --ok: #16a34a;
-      --radius: 14px;
-      --bar-h: 52px;
-      --ui: system-ui, -apple-system, sans-serif;
-      --book: 'Lora', Georgia, serif;
+      --ink:     #1a1816;
+      --muted:   #72706d;
+      --border:  #dbd8d4;
+      --accent:  #2d5fe3;
+      --bar-h:   52px;
+      --ui:      system-ui, -apple-system, sans-serif;
+      --book:    'Lora', Georgia, 'Times New Roman', serif;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: #17150f;
-        --surface: #221f1a;
-        --ink: #ece8e3;
-        --muted: #7c7975;
-        --subtle: #5a5755;
-        --border: #2d2a24;
-        --accent: #4b80f8;
+        --bg:      #141210;
+        --surface: #1e1b18;
+        --ink:     #edeae5;
+        --muted:   #7a7673;
+        --border:  #2b2825;
+        --accent:  #5b82f6;
       }
     }
     :root[data-theme="dark"] {
-      --bg: #17150f;
-      --surface: #221f1a;
-      --ink: #ece8e3;
-      --muted: #7c7975;
-      --subtle: #5a5755;
-      --border: #2d2a24;
-      --accent: #4b80f8;
+      --bg:      #141210;
+      --surface: #1e1b18;
+      --ink:     #edeae5;
+      --muted:   #7a7673;
+      --border:  #2b2825;
+      --accent:  #5b82f6;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -54,128 +49,141 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* ── Loading screen ───────────────────────────────────────────────────── */
+    /* ── Loading ─────────────────────────────────────────────────────────── */
     #loading {
       position: fixed; inset: 0;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
-      gap: 0;
-      padding: 24px 16px;
+      padding: 24px 20px;
       overflow-y: auto;
+      gap: 0;
     }
 
+    /* Brand */
     .brand {
-      display: flex; align-items: center; gap: 9px;
-      margin-bottom: 36px;
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 40px;
+      flex-shrink: 0;
     }
-    .brand-mark { opacity: 0.25; flex-shrink: 0; }
+    .brand svg { opacity: 0.22; }
     .brand-name {
       font-family: var(--book);
-      font-size: 15px;
-      letter-spacing: 0.06em;
+      font-size: 14px;
+      letter-spacing: 0.08em;
       color: var(--muted);
     }
 
-    /* QR — the hero */
-    .qr-card {
-      background: #ffffff;
-      border-radius: var(--radius);
-      padding: 20px 20px 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,.07), 0 6px 24px rgba(0,0,0,.07);
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    /* QR hero — white always so cameras can scan in dark mode */
+    #qr-wrap {
+      background: #fff;
+      border-radius: 20px;
+      padding: 24px 24px 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.07), 0 12px 40px rgba(0,0,0,.09);
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
       margin-bottom: 28px;
+      transition: opacity .25s, transform .25s;
     }
-    .qr-card canvas { display: block; }
-    .qr-label {
-      font-size: 10.5px;
+    #qr-wrap canvas { display: block; }
+    #qr-label {
+      font-size: 11px;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: #9b9794;
+      letter-spacing: 0.11em;
+      color: #9a9794;
+      text-align: center;
     }
 
-    /* Status block */
-    #status-block {
+    /* Instruction — shown while waiting */
+    #instruction {
+      font-size: 15px;
+      color: var(--muted);
       text-align: center;
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      line-height: 1.6;
       max-width: 300px;
-      width: 100%;
+      margin-bottom: 20px;
+      transition: opacity .25s;
     }
-    #load-title {
-      font-family: var(--book);
-      font-size: 18px;
-      font-weight: 600;
-      color: var(--ink);
-      max-width: 280px;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      text-wrap: balance;
-      min-height: 0;
-    }
-    #load-status-row {
-      display: flex; align-items: center; gap: 7px;
+    #instruction b { color: var(--ink); font-weight: 600; }
+
+    /* Status */
+    #status-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 0;
     }
     .dot {
-      width: 6px; height: 6px;
+      width: 7px; height: 7px;
       background: var(--accent);
       border-radius: 50%;
       flex-shrink: 0;
-      animation: blink 1.6s ease-in-out infinite;
+      animation: pulse 1.6s ease-in-out infinite;
     }
-    @keyframes blink {
-      0%, 100% { opacity: 0.3; transform: scale(0.8); }
-      50% { opacity: 1; transform: scale(1); }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; transform: scale(.8); }
+      50%       { opacity: 1;   transform: scale(1); }
     }
-    #load-status-text {
-      font-size: 13px;
-      color: var(--muted);
+    #status-text { font-size: 13px; color: var(--muted); }
+
+    /* Book info — shown after phone connects */
+    #book-info {
+      display: none;
+      flex-direction: column; align-items: center; gap: 14px;
+      text-align: center; max-width: 320px;
+      margin-bottom: 20px;
+    }
+    #load-title {
+      font-family: var(--book);
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--ink);
+      text-wrap: balance;
+      line-height: 1.3;
+      max-width: 300px;
     }
     #progress-wrap {
-      width: 220px; height: 2px;
+      width: 260px; height: 3px;
       background: var(--border);
-      border-radius: 1px;
+      border-radius: 2px;
       overflow: hidden;
-      display: none;
     }
     #progress-bar {
       height: 100%; width: 0;
       background: var(--accent);
-      border-radius: 1px;
+      border-radius: 2px;
       transition: width .2s;
     }
+    #progress-pct {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
 
-    /* Error state */
+    /* Error */
     #error-box {
       display: none;
-      flex-direction: column; align-items: center; gap: 12px;
-      text-align: center; max-width: 300px;
-      padding: 24px;
+      flex-direction: column; align-items: center; gap: 14px;
+      padding: 28px 24px; max-width: 320px; width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: 16px;
+      text-align: center;
     }
     .error-icon {
-      width: 36px; height: 36px;
+      width: 40px; height: 40px;
+      background: #fee2e2; color: #dc2626;
       border-radius: 50%;
-      background: #fee2e2;
-      color: #dc2626;
       display: flex; align-items: center; justify-content: center;
-      font-size: 16px; font-weight: 700;
-      flex-shrink: 0;
+      font-size: 18px; font-weight: 700;
     }
     #error-msg { font-size: 13px; color: var(--muted); line-height: 1.6; }
     #btn-retry {
       background: var(--ink); color: var(--bg);
       border: none; cursor: pointer;
-      font-size: 13px; font-family: var(--ui);
-      padding: 9px 22px; border-radius: 20px;
+      font: 600 13px/1 var(--ui);
+      padding: 10px 24px; border-radius: 20px;
       transition: opacity .15s;
     }
-    #btn-retry:hover { opacity: 0.8; }
-    #btn-retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #btn-retry:hover { opacity: .8; }
 
-    /* ── Reader ───────────────────────────────────────────────────────────── */
+    /* ── Reader ──────────────────────────────────────────────────────────── */
     #reader {
       position: fixed; inset: 0;
       display: none; flex-direction: column;
@@ -183,20 +191,33 @@
     }
 
     #top-bar {
+      flex-shrink: 0;
       height: var(--bar-h);
       display: flex; align-items: center;
       padding: 0 6px 0 2px;
-      border-bottom: 1px solid var(--border);
       background: var(--surface);
+      position: relative;
       gap: 2px;
-      flex-shrink: 0;
+    }
+    /* reading progress line — accent stripe at the bottom of top bar */
+    #read-line {
+      position: absolute; bottom: 0; left: 0;
+      height: 2px; width: 0;
+      background: var(--accent);
+      transition: width .5s ease;
+    }
+    /* separator below top bar */
+    #top-bar::after {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: var(--border);
     }
 
     .bar-btn {
       background: none; border: none; cursor: pointer;
       color: var(--muted);
-      padding: 8px;
-      border-radius: 8px;
+      padding: 8px; border-radius: 8px;
       display: flex; align-items: center; justify-content: center;
       transition: color .15s, background .15s;
       flex-shrink: 0;
@@ -210,54 +231,43 @@
     #top-title {
       flex: 1;
       font-family: var(--book);
-      font-size: 14px;
-      font-style: italic;
+      font-size: 14px; font-style: italic;
       color: var(--ink);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       text-align: center;
       padding: 0 4px;
     }
 
-    .top-tools {
-      display: flex; align-items: center; gap: 0;
-      flex-shrink: 0;
-    }
+    .top-tools { display: flex; align-items: center; gap: 0; flex-shrink: 0; }
 
     .font-btn {
       background: none; border: none; cursor: pointer;
       color: var(--muted);
-      padding: 7px 9px;
-      border-radius: 8px;
-      font-family: var(--ui);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: .01em;
+      padding: 6px 9px; border-radius: 8px;
+      font: 600 12px/1 var(--ui);
       transition: color .15s, background .15s;
-      white-space: nowrap;
       flex-shrink: 0;
     }
     .font-btn:hover {
       color: var(--ink);
       background: color-mix(in srgb, var(--ink) 6%, transparent);
     }
-    .font-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     #viewer { flex: 1; overflow: hidden; position: relative; min-height: 0; }
 
     #bottom-bar {
+      flex-shrink: 0;
       height: var(--bar-h);
       display: flex; align-items: center;
       padding: 0 4px;
-      border-top: 1px solid var(--border);
       background: var(--surface);
-      flex-shrink: 0;
+      border-top: 1px solid var(--border);
     }
 
     .nav-btn {
       background: none; border: none; cursor: pointer;
       color: var(--muted);
-      padding: 10px 14px;
-      border-radius: 8px;
+      padding: 10px 14px; border-radius: 8px;
       display: flex; align-items: center; justify-content: center;
       transition: color .15s, background .15s;
       flex-shrink: 0;
@@ -266,7 +276,6 @@
       color: var(--ink);
       background: color-mix(in srgb, var(--ink) 6%, transparent);
     }
-    .nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     #progress-info-reader {
       flex: 1; text-align: center;
@@ -275,59 +284,52 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* ── QR overlay ───────────────────────────────────────────────────────── */
+    /* ── QR overlay ──────────────────────────────────────────────────────── */
     #qr-overlay {
       display: none;
       position: fixed; inset: 0;
-      background: rgba(0,0,0,.45);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      background: rgba(0,0,0,.5);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       z-index: 100;
       align-items: center; justify-content: center;
       padding: 16px;
     }
     .ov-card {
-      background: #ffffff;
-      border-radius: 20px;
-      padding: 28px 28px 20px;
+      background: #fff;
+      border-radius: 24px;
+      padding: 32px 32px 24px;
       display: flex; flex-direction: column; align-items: center; gap: 12px;
-      max-width: 90vw;
-      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      max-width: 320px; width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2);
     }
     .ov-title {
       font-family: var(--book);
-      font-size: 15px;
-      color: #1b1917;
-      font-weight: 600;
-      text-align: center;
-      max-width: 220px;
+      font-size: 15px; font-weight: 600;
+      color: #1a1816; text-align: center;
+      max-width: 240px;
       overflow: hidden;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
     }
     .ov-url {
-      font-size: 10.5px;
-      color: #9b9794;
+      font-size: 10px; color: #9a9794;
       font-family: monospace;
-      max-width: 220px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: center;
+      max-width: 240px;
+      text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
     }
     #btn-close-ov {
-      background: #f4f2ef; color: #1b1917;
+      background: #efecea; color: #1a1816;
       border: none; cursor: pointer;
-      font-size: 13px; font-family: system-ui, sans-serif;
-      padding: 9px 24px; border-radius: 20px;
+      font: 13px/1 system-ui, sans-serif;
+      padding: 10px 28px; border-radius: 20px;
       margin-top: 4px;
       transition: background .15s;
     }
-    #btn-close-ov:hover { background: #e8e5e1; }
-    #btn-close-ov:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    #btn-close-ov:hover { background: #e3dfdb; }
 
-    /* ── Toast ────────────────────────────────────────────────────────────── */
+    /* ── Toast ───────────────────────────────────────────────────────────── */
     #toast {
       position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
       background: var(--ink); color: var(--bg);
@@ -339,62 +341,62 @@
 </head>
 <body>
 
-<!-- Loading / waiting ────────────────────────────────────────────────────── -->
+<!-- Loading ─────────────────────────────────────────────────────────────── -->
 <div id="loading">
   <div class="brand">
-    <svg class="brand-mark" width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-      <rect x="2" y="2" width="18" height="18" rx="3" fill="var(--ink)"/>
-      <rect x="6" y="7" width="7" height="1" rx=".5" fill="var(--bg)"/>
-      <rect x="6" y="9.5" width="10" height="1" rx=".5" fill="var(--bg)"/>
-      <rect x="6" y="12" width="9" height="1" rx=".5" fill="var(--bg)"/>
-      <rect x="6" y="14.5" width="6" height="1" rx=".5" fill="var(--bg)"/>
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="16" height="16" rx="2.5" fill="var(--ink)"/>
+      <rect x="5.5" y="6.5" width="6"   height="1" rx=".5" fill="var(--bg)"/>
+      <rect x="5.5" y="8.8" width="9"   height="1" rx=".5" fill="var(--bg)"/>
+      <rect x="5.5" y="11.1" width="8"  height="1" rx=".5" fill="var(--bg)"/>
+      <rect x="5.5" y="13.4" width="5.5" height="1" rx=".5" fill="var(--bg)"/>
     </svg>
     <span class="brand-name">marginalia</span>
   </div>
 
-  <div class="qr-card" id="qr-card">
+  <!-- QR card — hidden once phone connects -->
+  <div id="qr-wrap">
     <canvas id="qr-canvas"></canvas>
-    <div class="qr-label" id="qr-label">Session link</div>
+    <div id="qr-label">Scan with Marginalia on your phone</div>
   </div>
 
-  <div id="status-block">
+  <!-- Instruction — shown while waiting, hidden once phone connects -->
+  <p id="instruction">Open Marginalia on your phone,<br>then tap <b id="tap-verb">Scan</b></p>
+
+  <!-- Book info — shown once meta arrives -->
+  <div id="book-info">
     <div id="load-title"></div>
-    <div id="load-status-row">
-      <div class="dot" id="status-dot"></div>
-      <span id="load-status-text">Waiting for phone…</span>
-    </div>
     <div id="progress-wrap"><div id="progress-bar"></div></div>
+    <div id="progress-pct"></div>
   </div>
 
-  <div id="error-box">
+  <!-- Always-visible status row -->
+  <div id="status-row">
+    <div class="dot"></div>
+    <span id="status-text">Waiting for phone…</span>
+  </div>
+
+  <!-- Error -->
+  <div id="error-box" style="margin-top:16px">
     <div class="error-icon">!</div>
     <div id="error-msg"></div>
-    <button id="btn-retry" onclick="location.reload()">Reload page</button>
+    <button id="btn-retry" onclick="location.reload()">Reload</button>
   </div>
 </div>
 
-<!-- Reader ───────────────────────────────────────────────────────────────── -->
+<!-- Reader ──────────────────────────────────────────────────────────────── -->
 <div id="reader">
   <div id="top-bar">
-    <button class="bar-btn" onclick="go(-1)" title="Previous page" aria-label="Previous page">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="15 18 9 12 15 6"/>
-      </svg>
+    <div id="read-line"></div>
+    <button class="bar-btn" onclick="go(-1)" aria-label="Previous page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <div id="top-title">Loading…</div>
     <div class="top-tools">
-      <button class="font-btn" onclick="changeFontSize(-1)" title="Decrease font size" aria-label="Decrease font size">A−</button>
-      <button class="font-btn" onclick="changeFontSize(1)" title="Increase font size" aria-label="Increase font size">A+</button>
-      <button class="bar-btn" onclick="toggleQrOverlay()" title="Show session QR" aria-label="Show session QR">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
-          <rect x="3" y="14" width="7" height="7" rx="1"/>
-          <rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none"/>
-          <rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none"/>
-          <rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none"/>
-          <path d="M15 15h1" stroke-linecap="round"/><path d="M20 15v2"/><path d="M15 20v1"/>
-          <path d="M20 20h-2v-2h2v2z" fill="currentColor" stroke="none"/>
-        </svg>
+      <button class="font-btn" onclick="changeFontSize(-1)" aria-label="Smaller text">A−</button>
+      <button class="font-btn" onclick="changeFontSize(1)"  aria-label="Larger text">A+</button>
+      <button class="bar-btn" onclick="toggleQrOverlay()" aria-label="Show QR">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none"/><path d="M15 15h1v1m2-1h1v1m-3 2v1m3-1v1h-1m-1-1h-1v-1" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
   </div>
@@ -402,21 +404,17 @@
   <div id="viewer"></div>
 
   <div id="bottom-bar">
-    <button class="nav-btn" onclick="go(-1)" title="Previous page" aria-label="Previous page">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="15 18 9 12 15 6"/>
-      </svg>
+    <button class="nav-btn" onclick="go(-1)" aria-label="Previous page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <div id="progress-info-reader">—</div>
-    <button class="nav-btn" onclick="go(1)" title="Next page" aria-label="Next page">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="9 18 15 12 9 6"/>
-      </svg>
+    <button class="nav-btn" onclick="go(1)" aria-label="Next page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
   </div>
 </div>
 
-<!-- QR overlay (shown while reading) ─────────────────────────────────────── -->
+<!-- QR overlay while reading ────────────────────────────────────────────── -->
 <div id="qr-overlay" onclick="if(event.target===this)toggleQrOverlay()">
   <div class="ov-card">
     <div class="ov-title" id="ov-title"></div>
@@ -430,8 +428,6 @@
 
 <script>
   // ── Token ──────────────────────────────────────────────────────────────────
-  // /scan generates its own token so the page IS the session (no redirect).
-  // /read/{token} uses the token from the path.
   const _isScan = location.pathname === '/scan' || location.pathname === '/scan/';
   let token;
   if (_isScan) {
@@ -442,44 +438,41 @@
     token = location.pathname.split('/').filter(Boolean).pop();
   }
   if (!token || token === 'read') {
-    setText('load-status-text', 'No session token in URL.');
-    document.getElementById('status-dot').style.display = 'none';
-    document.getElementById('qr-card').style.display = 'none';
+    setText('status-text', 'No session token in URL.');
+    document.getElementById('qr-wrap').style.display = 'none';
+    document.getElementById('instruction').style.display = 'none';
     throw new Error('no token');
   }
 
   // ── QR code ────────────────────────────────────────────────────────────────
-  // On /scan the QR encodes the /read/{token} URL that the phone's Marginalia app scans.
-  const _qrUrl = _isScan
-    ? `${location.origin}/read/${token}`
-    : location.href;
-
+  const _qrUrl = _isScan ? `${location.origin}/read/${token}` : location.href;
   document.getElementById('ov-url').textContent = _qrUrl;
+
+  if (!_isScan) {
+    // /read/{token}: instruction says "PC" not "Scan"
+    document.getElementById('tap-verb').textContent = 'PC';
+    document.getElementById('qr-label').textContent = 'Session link';
+  }
 
   QRCode.toCanvas(
     document.getElementById('qr-canvas'),
     _qrUrl,
-    { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
-    err => { if (err) document.getElementById('qr-card').style.display = 'none'; }
+    { width: 240, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
+    err => { if (err) document.getElementById('qr-wrap').style.display = 'none'; }
   );
 
   // ── State ──────────────────────────────────────────────────────────────────
-  let ws = null;
-  let book = null;
-  let rendition = null;
+  let ws = null, book = null, rendition = null;
   const chunks = [];
-  let totalChunks = 0;
-  let meta = null;
-  let _epubBuffer = null;
-  let _swipeX = 0;
-  let _fontSize = 100;
+  let totalChunks = 0, meta = null, _epubBuffer = null;
+  let _swipeX = 0, _fontSize = 100;
 
   // ── WebSocket ──────────────────────────────────────────────────────────────
   function connect() {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${scheme}://${location.host}/ws?token=${token}&role=client`);
 
-    ws.onopen = () => {}; // relay connected — still waiting for phone to scan
+    ws.onopen = () => {}; // relay connected — still waiting for phone
 
     ws.onmessage = async (e) => {
       let msg;
@@ -487,7 +480,14 @@
 
       switch (msg.type) {
         case 'host_joined':
-          setText('load-status-text', 'Phone connected. Waiting for book…');
+          // Phone just connected — hide QR + instruction, show status
+          document.getElementById('qr-wrap').style.opacity = '0';
+          document.getElementById('instruction').style.opacity = '0';
+          setTimeout(() => {
+            document.getElementById('qr-wrap').style.display = 'none';
+            document.getElementById('instruction').style.display = 'none';
+          }, 260);
+          setText('status-text', 'Phone connected. Waiting for book…');
           break;
 
         case 'meta':
@@ -495,25 +495,27 @@
           if (msg.title) {
             document.getElementById('load-title').textContent = msg.title;
             document.getElementById('top-title').textContent = msg.title;
-            document.getElementById('ov-title').textContent = msg.title;
+            document.getElementById('ov-title').textContent  = msg.title;
             document.title = msg.title + ' — Marginalia';
           }
-          setText('load-status-text', 'Receiving book…');
-          document.getElementById('progress-wrap').style.display = 'block';
+          document.getElementById('book-info').style.display = 'flex';
+          setText('status-text', 'Receiving…');
           break;
 
         case 'chunk': {
           if (chunks.length === 0) totalChunks = msg.total;
           chunks.push({ index: msg.index, data: msg.data });
           const pct = Math.round(chunks.length / totalChunks * 100);
-          setText('load-status-text', `Receiving… ${pct}%`);
           document.getElementById('progress-bar').style.width = pct + '%';
+          document.getElementById('progress-pct').textContent = pct + '%';
+          setText('status-text', 'Receiving…');
           break;
         }
 
         case 'done':
-          setText('load-status-text', 'Opening book…');
           document.getElementById('progress-bar').style.width = '100%';
+          document.getElementById('progress-pct').textContent = '100%';
+          setText('status-text', 'Opening book…');
           _epubBuffer = assembleChunks();
           openBook(_epubBuffer, meta?.locator);
           break;
@@ -534,7 +536,6 @@
       if (book) showToast('Phone disconnected');
       else showError('Connection closed. The session may have expired.');
     };
-
     ws.onerror = () => showError('Could not reach the relay. Check your connection and reload.');
   }
 
@@ -542,43 +543,37 @@
   function assembleChunks() {
     chunks.sort((a, b) => a.index - b.index);
     const arrays = chunks.map(c => {
-      const bin = atob(c.data);
-      const arr = new Uint8Array(bin.length);
+      const bin = atob(c.data), arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       return arr;
     });
     const total = arrays.reduce((s, a) => s + a.length, 0);
     const out = new Uint8Array(total);
     let off = 0;
-    for (const arr of arrays) { out.set(arr, off); off += arr.length; }
+    for (const a of arrays) { out.set(a, off); off += a.length; }
     return out.buffer;
   }
 
   // ── epub.js ────────────────────────────────────────────────────────────────
   function openBook(arrayBuffer, locatorJson) {
     const viewer = document.getElementById('viewer');
-    try {
-      book = ePub(arrayBuffer);
-    } catch (err) {
+    try { book = ePub(arrayBuffer); }
+    catch (err) {
       notifyPhoneError('Could not parse EPUB: ' + err.message);
-      showError('Could not open the book. The file may be unsupported or corrupted.');
-      return;
+      showError('Could not open the book. The file may be unsupported.'); return;
     }
 
     rendition = book.renderTo(viewer, {
-      width: viewer.clientWidth,
-      height: viewer.clientHeight,
-      spread: 'none',
-      manager: 'default',
+      width: viewer.clientWidth, height: viewer.clientHeight,
+      spread: 'none', manager: 'default',
     });
-
     applyFontSize();
 
-    let startAt = undefined;
+    let startAt;
     if (locatorJson) {
       try {
         const loc = JSON.parse(locatorJson);
-        startAt = loc?.locations?.cfi ?? undefined;
+        startAt = loc?.locations?.cfi;
         if (!startAt && loc?.locations?.progression != null) {
           book.ready
             .then(() => book.locations.generate(1024))
@@ -597,7 +592,7 @@
 
     rendition.on('locationChanged', loc => {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      const cfi = loc?.start?.cfi;
+      const cfi     = loc?.start?.cfi;
       const percent = cfi ? (book.locations.percentageFromCfi(cfi) || 0) : 0;
       ws.send(JSON.stringify({ type: 'position', cfi, percent }));
       updateProgress(loc);
@@ -605,7 +600,7 @@
 
     rendition.on('keyup', e => {
       if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) rendition.next();
-      if (['ArrowLeft', 'PageUp'].includes(e.key)) rendition.prev();
+      if (['ArrowLeft',  'PageUp'].includes(e.key))        rendition.prev();
     });
     rendition.on('touchstart', e => { _swipeX = e.changedTouches[0].screenX; });
     rendition.on('touchend', e => {
@@ -618,7 +613,7 @@
 
     book.ready.then(() => {
       document.getElementById('loading').style.display = 'none';
-      document.getElementById('reader').style.display = 'flex';
+      document.getElementById('reader').style.display  = 'flex';
     }).catch(err => {
       notifyPhoneError('Book failed to load: ' + err.message);
       showError('Book failed to load. Try reloading.');
@@ -628,10 +623,11 @@
   function go(dir) { if (rendition) dir > 0 ? rendition.next() : rendition.prev(); }
 
   function updateProgress(loc) {
-    const cfi = loc?.start?.cfi;
+    const cfi  = loc?.start?.cfi;
     const chapter = loc?.start?.href?.split('/').pop()?.replace(/\.xhtml?$/, '') ?? '';
-    const pct = cfi ? Math.round((book.locations.percentageFromCfi(cfi) || 0) * 100) : 0;
+    const pct  = cfi ? Math.round((book.locations.percentageFromCfi(cfi) || 0) * 100) : 0;
     setText('progress-info-reader', chapter ? `${chapter} · ${pct}%` : `${pct}%`);
+    document.getElementById('read-line').style.width = pct + '%';
   }
 
   // ── Font size ──────────────────────────────────────────────────────────────
@@ -646,16 +642,12 @@
   // ── QR overlay ─────────────────────────────────────────────────────────────
   let _ovQrDrawn = false;
   function toggleQrOverlay() {
-    const el = document.getElementById('qr-overlay');
+    const el   = document.getElementById('qr-overlay');
     const open = el.style.display === 'flex';
     el.style.display = open ? 'none' : 'flex';
     if (!open && !_ovQrDrawn) {
-      QRCode.toCanvas(
-        document.getElementById('ov-canvas'),
-        location.href,
-        { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
-        () => {}
-      );
+      QRCode.toCanvas(document.getElementById('ov-canvas'), _qrUrl,
+        { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } }, () => {});
       _ovQrDrawn = true;
     }
   }
@@ -664,16 +656,17 @@
   function setText(id, text) { document.getElementById(id).textContent = text; }
 
   function showError(msg) {
-    document.getElementById('qr-card').style.display = 'none';
-    document.getElementById('status-block').style.display = 'none';
+    document.getElementById('qr-wrap').style.display   = 'none';
+    document.getElementById('instruction').style.display = 'none';
+    document.getElementById('book-info').style.display  = 'none';
+    document.getElementById('status-row').style.display = 'none';
     document.getElementById('error-msg').textContent = msg;
     document.getElementById('error-box').style.display = 'flex';
   }
 
   function notifyPhoneError(detail) {
-    if (ws?.readyState === WebSocket.OPEN) {
+    if (ws?.readyState === WebSocket.OPEN)
       ws.send(JSON.stringify({ type: 'error', message: detail }));
-    }
   }
 
   let _toastTimer;
@@ -685,12 +678,6 @@
     _toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
   }
 
-  // ── /scan label ────────────────────────────────────────────────────────────
-  if (_isScan) {
-    document.getElementById('qr-label').textContent = 'Scan with Marginalia on your phone';
-  }
-
-  // ── Go ─────────────────────────────────────────────────────────────────────
   connect();
 </script>
 </body>
