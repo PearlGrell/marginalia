@@ -65,7 +65,7 @@ jobs:
           # Minutes since 2026, as the deploy script does, so each build installs as an update.
           build_number=$(( ($(date -u +%s) - $(date -u -d 2026-01-01 +%s)) / 60 ))
           stamp=$(date -u +%Y%m%d-%H%M)
-          args=(build apk --release --build-number="$build_number" --dart-define=BUILD_STAMP="$stamp" --target-platform android-arm64)
+          args=(build apk --release --build-number="$build_number" --dart-define=BUILD_STAMP="$stamp" --dart-define=RELAY_HOST=140.238.251.152 --target-platform android-arm64)
           if [ -n "${CLOUD_CONFIG:-}" ]; then args+=(--dart-define-from-file="$CLOUD_CONFIG"); fi
           flutter pub get
           flutter "${args[@]}"
