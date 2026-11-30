@@ -755,10 +755,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final book = _book;
     if (book?.filePath == null) { _say("Book file isn't on this device."); return; }
 
-    final token = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const PcScannerSheet(),
+    final token = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const PcScannerSheet()),
     );
     if (token == null || !mounted) return;
 
