@@ -45,9 +45,10 @@ wss.on('connection', (ws, req) => {
     s.host?.close(1001, 'replaced');
     s.host = ws;
 
-    // If client was already waiting, let the host know immediately.
+    // If client was already waiting, tell both sides.
     if (s.client?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'client_joined' }));
+      s.client.send(JSON.stringify({ type: 'host_joined' }));
     }
 
     ws.on('message', (data, isBinary) => {
@@ -64,9 +65,10 @@ wss.on('connection', (ws, req) => {
     s.client?.close(1001, 'replaced');
     s.client = ws;
 
-    // Tell host a client arrived.
+    // Tell host a client arrived; tell client the host is already here.
     if (s.host?.readyState === WebSocket.OPEN) {
       s.host.send(JSON.stringify({ type: 'client_joined' }));
+      ws.send(JSON.stringify({ type: 'host_joined' }));
     }
 
     ws.on('message', (data, isBinary) => {

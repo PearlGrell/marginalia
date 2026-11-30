@@ -479,13 +479,17 @@
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${scheme}://${location.host}/ws?token=${token}&role=client`);
 
-    ws.onopen = () => setText('load-status-text', 'Phone found. Waiting for book…');
+    ws.onopen = () => {}; // relay connected — still waiting for phone to scan
 
     ws.onmessage = async (e) => {
       let msg;
       try { msg = JSON.parse(e.data); } catch { return; }
 
       switch (msg.type) {
+        case 'host_joined':
+          setText('load-status-text', 'Phone connected. Waiting for book…');
+          break;
+
         case 'meta':
           meta = msg;
           if (msg.title) {
