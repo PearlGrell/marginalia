@@ -55,7 +55,6 @@ dependencies:
   flutter_markdown_plus: ^1.0.12
   # PC reader session.
   web_socket_channel: ^3.0.1
-  qr_flutter: ^4.1.0
   mobile_scanner: ^6.0.0
 
 dev_dependencies:

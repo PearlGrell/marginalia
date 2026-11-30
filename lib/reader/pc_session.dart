@@ -3,10 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../theme/tokens.dart';
@@ -199,78 +197,22 @@ class _PcSessionSheetState extends State<PcSessionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final link = widget.session.link;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              'Read on PC',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text('Read on PC', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: Space.lg),
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(Radii.md),
-              ),
-              padding: const EdgeInsets.all(Space.md),
-              child: QrImageView(
-                data: link,
-                size: 180,
-                version: QrVersions.auto,
-                gapless: true,
-              ),
-            ),
-            const SizedBox(height: Space.md),
             Text(
               _statusText,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.primary,
               ),
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: Space.sm),
-            GestureDetector(
-              onTap: () async {
-                await Clipboard.setData(ClipboardData(text: link));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Link copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Space.md,
-                  vertical: Space.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(Radii.md),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        link,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: Space.sm),
-                    const Icon(Icons.copy_outlined, size: 15),
-                  ],
-                ),
-              ),
-            ),
+            const SizedBox(height: Space.lg),
           ],
         ),
       ),
