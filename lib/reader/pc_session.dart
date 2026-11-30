@@ -211,11 +211,18 @@ class _PcSessionSheetState extends State<PcSessionSheet> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: Space.lg),
-            QrImageView(
-              data: link,
-              size: 200,
-              backgroundColor: Colors.white,
-              padding: const EdgeInsets.all(10),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(Radii.md),
+              ),
+              padding: const EdgeInsets.all(Space.md),
+              child: QrImageView(
+                data: link,
+                size: 180,
+                version: QrVersions.auto,
+                gapless: true,
+              ),
             ),
             const SizedBox(height: Space.md),
             Text(

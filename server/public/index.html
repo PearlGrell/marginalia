@@ -6,8 +6,9 @@
   <title>Marginalia</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap">
-  <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <style>
     :root {
       --bg:      #efecea;
@@ -529,6 +530,11 @@
             } catch {}
           }
           break;
+
+        case 'error':
+          // Phone reported a problem — surface it on the PC too.
+          showToast('Phone error: ' + (msg.message || 'unknown'));
+          break;
       }
     };
 
@@ -556,11 +562,15 @@
 
   // ── epub.js ────────────────────────────────────────────────────────────────
   function openBook(arrayBuffer, locatorJson) {
+    if (typeof JSZip === 'undefined') {
+      showError('JSZip failed to load. Reload the page to try again.');
+      return;
+    }
     const viewer = document.getElementById('viewer');
     try { book = ePub(arrayBuffer); }
     catch (err) {
-      notifyPhoneError('Could not parse EPUB: ' + err.message);
-      showError('Could not open the book. The file may be unsupported.'); return;
+      notifyPhoneError('EPUB parse failed: ' + err.message);
+      showError('Could not parse the book (' + err.message + '). The file may be unsupported.'); return;
     }
 
     rendition = book.renderTo(viewer, {
@@ -586,8 +596,8 @@
     }
 
     rendition.display(startAt).catch(err => {
-      notifyPhoneError('Could not render EPUB: ' + err.message);
-      showError('Could not render the book. Try reloading.');
+      notifyPhoneError('Render failed: ' + err.message);
+      showError('Could not render the book: ' + err.message);
     });
 
     rendition.on('locationChanged', loc => {
