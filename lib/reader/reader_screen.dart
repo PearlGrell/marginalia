@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -38,6 +39,7 @@ import 'annotations.dart';
 import 'chapter_progress.dart';
 import 'dictionary_sheet.dart';
 import 'footnote_sheet.dart';
+import 'pc_session.dart';
 import 'reader_preferences.dart';
 import 'reader_sheets.dart';
 import 'search_sheet.dart';
@@ -114,6 +116,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   /// This sitting with the book, for stats and streaks.
   SessionRecorder? _session;
   late final AppLifecycleListener _lifecycle;
+
+  PcSession? _pcSession;
 
   @override
   void initState() {
@@ -281,6 +285,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   @override
   void dispose() {
+    _pcSession?.close();
     // Reading progress and notes go out shortly after closing the book.
     _sync.scheduleSoon();
     // The book closes with the reader, so reading aloud stops too.
@@ -335,6 +340,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
         lastReadAt: Value(DateTime.now()),
       ),
     );
+    if (location.locatorJson != null) {
+      _pcSession?.sendPosition(location.locatorJson!, location.totalProgression ?? 0);
+    }
   }
 
   void _startSession() {
@@ -734,6 +742,53 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       language: _book?.language ?? publication.language,
     );
     if (error != null) _say(error);
+  }
+
+  Future<void> _openPcSession() async {
+    final book = _book;
+    final filePath = book?.filePath;
+    if (filePath == null) { _say("Book file isn't on this device."); return; }
+
+    _pcSession?.close();
+    final session = await PcSession.create();
+    setState(() => _pcSession = session);
+
+    // Show QR sheet.
+    if (mounted) {
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => PcSessionSheet(session: session),
+      );
+    }
+
+    // When PC position comes in, offer to jump there.
+    session.positionUpdates.listen((cfi) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          content: const Text('PC position updated. Jump there?'),
+          action: SnackBarAction(
+            label: 'Jump',
+            onPressed: () => _controller?.goToLocator(cfi),
+          ),
+        ),
+      );
+    });
+
+    // Transfer file once PC connects (runs until done, then stays open for position sync).
+    String? coverBase64;
+    final coverPath = book?.coverPath;
+    if (coverPath != null && await File(coverPath).exists()) {
+      coverBase64 = base64Encode(await File(coverPath).readAsBytes());
+    }
+
+    await session.transferBook(
+      epubFile: File(filePath),
+      bookTitle: book?.title ?? '',
+      coverBase64: coverBase64,
+      currentLocator: _location?.locatorJson,
+    );
   }
 
   /// Sends preferences to the view when what it should render changes, including when the
@@ -1215,6 +1270,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           color: theme.ink,
                           onPressed: _startListening,
                         ),
+                      _ChromeButton(
+                        icon: Icons.computer_outlined,
+                        label: 'PC',
+                        color: _pcSession?.status == PcSessionStatus.ready
+                            ? Theme.of(context).colorScheme.primary
+                            : theme.ink,
+                        onPressed: _openPcSession,
+                      ),
                     ],
                   ),
                 ],

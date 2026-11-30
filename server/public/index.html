@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marginalia</title>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #faf9f7;
+      --ink: #1a1a1a;
+      --muted: #888;
+      --bar-h: 48px;
+      --font: system-ui, -apple-system, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #18171a; --ink: #e8e6e3; --muted: #666; }
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); }
+
+    /* ── Loading screen ── */
+    #loading {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 20px; padding: 32px;
+    }
+    #loading svg { opacity: 0.15; }
+    #loading-title {
+      font-size: 15px; font-weight: 600; letter-spacing: .02em;
+      color: var(--ink); max-width: 280px; text-align: center;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #loading-status { font-size: 13px; color: var(--muted); }
+    #loading-bar-wrap {
+      width: 220px; height: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent);
+      border-radius: 1px; overflow: hidden;
+    }
+    #loading-bar {
+      height: 100%; width: 0; background: var(--ink);
+      border-radius: 1px; transition: width .15s;
+    }
+
+    /* ── Reader ── */
+    #reader { position: fixed; inset: 0; display: none; flex-direction: column; }
+
+    #top-bar {
+      height: var(--bar-h); padding: 0 12px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+      background: var(--bg);
+    }
+    #top-bar button {
+      background: none; border: none; cursor: pointer;
+      color: var(--ink); padding: 8px; border-radius: 8px;
+      display: flex; align-items: center; opacity: .7;
+    }
+    #top-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+    #book-title {
+      flex: 1; font-size: 14px; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      color: var(--ink);
+    }
+
+    #viewer {
+      flex: 1; overflow: hidden; position: relative;
+    }
+
+    #bottom-bar {
+      height: var(--bar-h); padding: 0 4px;
+      display: flex; align-items: center;
+      border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+      background: var(--bg);
+    }
+    #bottom-bar button {
+      background: none; border: none; cursor: pointer;
+      color: var(--ink); padding: 10px 14px; border-radius: 8px;
+      display: flex; align-items: center; opacity: .6;
+      flex-shrink: 0;
+    }
+    #bottom-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+    #progress-info {
+      flex: 1; text-align: center;
+      font-size: 12px; color: var(--muted);
+      white-space: nowrap; overflow: hidden;
+    }
+
+    /* ── Error / disconnected banner ── */
+    #banner {
+      position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+      background: var(--ink); color: var(--bg);
+      font-size: 13px; padding: 10px 18px; border-radius: 20px;
+      white-space: nowrap; display: none; z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+    <rect x="4" y="4" width="32" height="32" rx="4" fill="var(--ink)"/>
+    <rect x="10" y="12" width="12" height="1.5" rx=".75" fill="var(--bg)"/>
+    <rect x="10" y="16" width="20" height="1.5" rx=".75" fill="var(--bg)"/>
+    <rect x="10" y="20" width="18" height="1.5" rx=".75" fill="var(--bg)"/>
+    <rect x="10" y="24" width="14" height="1.5" rx=".75" fill="var(--bg)"/>
+  </svg>
+  <div id="loading-title">marginalia</div>
+  <div id="loading-status">Waiting for phone…</div>
+  <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+</div>
+
+<!-- Reader -->
+<div id="reader">
+  <div id="top-bar">
+    <button id="btn-back" title="Back" onclick="history.back()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+    <div id="book-title">Loading…</div>
+  </div>
+
+  <div id="viewer"></div>
+
+  <div id="bottom-bar">
+    <button id="btn-prev" title="Previous page" onclick="go(-1)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+    <div id="progress-info">—</div>
+    <button id="btn-next" title="Next page" onclick="go(1)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<div id="banner"></div>
+
+<script>
+  // ── Token from URL (/read/TOKEN) ──────────────────────────────────────────
+  const token = location.pathname.split('/').filter(Boolean).pop();
+  if (!token || token === 'read') {
+    document.getElementById('loading-status').textContent = 'No session token in URL.';
+    throw new Error('no token');
+  }
+
+  // ── State ─────────────────────────────────────────────────────────────────
+  let ws = null;
+  let book = null;
+  let rendition = null;
+  const chunks = [];
+  let totalChunks = 0;
+  let meta = null;
+
+  // ── WebSocket ─────────────────────────────────────────────────────────────
+  function connect() {
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${scheme}://${location.host}/ws?token=${token}&role=client`);
+
+    ws.onopen = () => setStatus('Phone found. Waiting for book…');
+
+    ws.onmessage = async (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+
+      switch (msg.type) {
+
+        case 'meta':
+          meta = msg;
+          if (msg.title) {
+            document.getElementById('loading-title').textContent = msg.title;
+            document.getElementById('book-title').textContent   = msg.title;
+            document.title = msg.title;
+          }
+          setStatus('Receiving book…');
+          break;
+
+        case 'chunk':
+          if (chunks.length === 0) totalChunks = msg.total;
+          chunks.push({ index: msg.index, data: msg.data });
+          const pct = Math.round(chunks.length / totalChunks * 100);
+          setStatus(`Receiving… ${pct}%`);
+          document.getElementById('loading-bar').style.width = pct + '%';
+          break;
+
+        case 'done':
+          setStatus('Opening book…');
+          const buf = assembleChunks();
+          openBook(buf, meta?.locator);
+          break;
+
+        case 'position':
+          // Phone updated its position — sync to PC
+          if (rendition && msg.locator) {
+            try {
+              const loc = JSON.parse(msg.locator);
+              const cfi = loc?.locations?.cfi;
+              if (cfi) rendition.display(cfi).catch(() => {});
+            } catch {}
+          }
+          break;
+
+        case 'client_left':
+          // shouldn't happen (we ARE the client), ignore
+          break;
+      }
+    };
+
+    ws.onclose = (e) => {
+      if (book) showBanner('Phone disconnected');
+      else setStatus('Connection closed. Reload to retry.');
+    };
+
+    ws.onerror = () => setStatus('Could not connect to relay.');
+  }
+
+  // ── Chunk assembly ────────────────────────────────────────────────────────
+  function assembleChunks() {
+    chunks.sort((a, b) => a.index - b.index);
+    const arrays = chunks.map(c => {
+      const bin = atob(c.data);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    });
+    const total = arrays.reduce((s, a) => s + a.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const arr of arrays) { out.set(arr, off); off += arr.length; }
+    return out.buffer;
+  }
+
+  // ── epub.js ───────────────────────────────────────────────────────────────
+  function openBook(arrayBuffer, locatorJson) {
+    const viewer = document.getElementById('viewer');
+    const w = viewer.clientWidth;
+    const h = viewer.clientHeight;
+
+    book = ePub(arrayBuffer);
+    rendition = book.renderTo(viewer, {
+      width: w, height: h,
+      spread: 'none',
+      manager: 'default',
+    });
+
+    // Initial position: try CFI first, fall back to progression
+    let startAt = undefined;
+    if (locatorJson) {
+      try {
+        const loc = JSON.parse(locatorJson);
+        startAt = loc?.locations?.cfi ?? undefined;
+        if (!startAt && loc?.locations?.progression != null) {
+          // Will seek by progression after the book loads
+          book.ready.then(() => book.locations.generate(1024)).then(() => {
+            const c = book.locations.cfiFromPercentage(loc.locations.progression);
+            if (c) rendition.display(c).catch(() => {});
+          });
+          startAt = undefined;
+        }
+      } catch {}
+    }
+    rendition.display(startAt);
+
+    // Send position back to phone on each turn
+    rendition.on('locationChanged', loc => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const cfi = loc?.start?.cfi;
+      const percent = cfi ? (book.locations.percentageFromCfi(cfi) || 0) : 0;
+      ws.send(JSON.stringify({ type: 'position', cfi, percent }));
+      updateProgress(loc);
+    });
+
+    // Keyboard navigation
+    rendition.on('keyup', e => {
+      if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) rendition.next();
+      if (['ArrowLeft', 'PageUp'].includes(e.key)) rendition.prev();
+    });
+
+    // Swipe on mobile
+    rendition.on('touchstart', e => { _swipeX = e.changedTouches[0].screenX; });
+    rendition.on('touchend', e => {
+      const dx = e.changedTouches[0].screenX - _swipeX;
+      if (Math.abs(dx) > 40) dx < 0 ? rendition.next() : rendition.prev();
+    });
+
+    // Resize
+    window.addEventListener('resize', () => {
+      rendition.resize(viewer.clientWidth, viewer.clientHeight);
+    });
+
+    // Show reader
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('reader').style.display  = 'flex';
+  }
+
+  let _swipeX = 0;
+
+  function go(dir) {
+    if (!rendition) return;
+    dir > 0 ? rendition.next() : rendition.prev();
+  }
+
+  function updateProgress(loc) {
+    const cfi = loc?.start?.cfi;
+    const chapter = loc?.start?.href?.split('/').pop()?.replace(/\.xhtml?$/, '') ?? '';
+    const pct = cfi ? Math.round((book.locations.percentageFromCfi(cfi) || 0) * 100) : 0;
+    document.getElementById('progress-info').textContent =
+      chapter ? `${chapter} · ${pct}%` : `${pct}%`;
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function setStatus(msg) {
+    document.getElementById('loading-status').textContent = msg;
+  }
+
+  let bannerTimer;
+  function showBanner(msg) {
+    const el = document.getElementById('banner');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+  }
+
+  // ── Go ────────────────────────────────────────────────────────────────────
+  connect();
+</script>
+</body>
+</html>
