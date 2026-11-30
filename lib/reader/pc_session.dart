@@ -36,14 +36,14 @@ class PcSession {
   late final StreamSubscription _sub;
 
   final _statusController   = StreamController<PcSessionStatus>.broadcast();
-  final _positionController = StreamController<String>.broadcast();
+  final _positionController = StreamController<(String, double)>.broadcast();
   final _clientJoined       = Completer<void>();
 
   PcSessionStatus _status = PcSessionStatus.waiting;
   String? _errorMessage;
 
-  Stream<PcSessionStatus> get statusUpdates   => _statusController.stream;
-  Stream<String>          get positionUpdates => _positionController.stream;
+  Stream<PcSessionStatus>    get statusUpdates   => _statusController.stream;
+  Stream<(String, double)>   get positionUpdates => _positionController.stream;
   PcSessionStatus         get status          => _status;
   String?                 get errorMessage    => _errorMessage;
 
@@ -79,8 +79,9 @@ class PcSession {
         if (!_clientJoined.isCompleted) _clientJoined.complete();
         _emit(PcSessionStatus.connected);
       case 'position':
-        final cfi = msg['cfi'] as String?;
-        if (cfi != null && !_positionController.isClosed) _positionController.add(cfi);
+        final cfi     = msg['cfi'] as String?;
+        final percent = (msg['percent'] as num?)?.toDouble() ?? 0.0;
+        if (cfi != null && !_positionController.isClosed) _positionController.add((cfi, percent));
       case 'error':
         _errorMessage = msg['message'] as String?;
         _emit(PcSessionStatus.error);

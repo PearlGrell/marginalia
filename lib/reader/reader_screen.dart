@@ -775,16 +775,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       );
     }
 
-    session.positionUpdates.listen((cfi) {
+    session.positionUpdates.listen(((String, double) rec) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 10),
-          content: const Text('PC position updated. Jump there?'),
-          action: SnackBarAction(
-            label: 'Jump',
-            onPressed: () => _controller?.goToLocator(cfi),
-          ),
+      final (_, percent) = rec;
+      _db.updateBook(
+        widget.bookId,
+        BooksCompanion(
+          progress: Value(percent),
+          lastReadAt: Value(DateTime.now()),
         ),
       );
     });

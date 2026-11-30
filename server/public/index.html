@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap">
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --bg:      #efecea;
@@ -84,7 +84,7 @@
       margin-bottom: 28px;
       transition: opacity .25s, transform .25s;
     }
-    #qr-wrap canvas { display: block; }
+    #qr-wrap img, #qr-wrap canvas { display: block; }
     #qr-label {
       font-size: 11px;
       text-transform: uppercase;
@@ -357,7 +357,7 @@
 
   <!-- QR card — hidden once phone connects -->
   <div id="qr-wrap">
-    <canvas id="qr-canvas"></canvas>
+    <div id="qr-canvas"></div>
     <div id="qr-label">Scan with Marginalia on your phone</div>
   </div>
 
@@ -419,7 +419,7 @@
 <div id="qr-overlay" onclick="if(event.target===this)toggleQrOverlay()">
   <div class="ov-card">
     <div class="ov-title" id="ov-title"></div>
-    <canvas id="ov-canvas"></canvas>
+    <div id="ov-canvas"></div>
     <div class="ov-url" id="ov-url"></div>
     <button id="btn-close-ov" onclick="toggleQrOverlay()">Close</button>
   </div>
@@ -455,12 +455,13 @@
     document.getElementById('qr-label').textContent = 'Session link';
   }
 
-  QRCode.toCanvas(
-    document.getElementById('qr-canvas'),
-    _qrUrl,
-    { width: 240, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
-    err => { if (err) document.getElementById('qr-wrap').style.display = 'none'; }
-  );
+  try {
+    new QRCode(document.getElementById('qr-canvas'), {
+      text: _qrUrl, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff',
+    });
+  } catch (e) {
+    document.getElementById('qr-wrap').style.display = 'none';
+  }
 
   // ── State ──────────────────────────────────────────────────────────────────
   let ws = null, book = null, rendition = null;
@@ -575,9 +576,10 @@
 
     rendition = book.renderTo(viewer, {
       width: viewer.clientWidth, height: viewer.clientHeight,
-      spread: 'none', manager: 'default',
+      spread: 'auto', manager: 'default', flow: 'paginated',
     });
     applyFontSize();
+    applyEpubTheme();
 
     let startAt;
     if (locatorJson) {
@@ -630,7 +632,63 @@
     });
   }
 
-  function go(dir) { if (rendition) dir > 0 ? rendition.next() : rendition.prev(); }
+  // ── Page flip animation ────────────────────────────────────────────────────
+  let _flipping = false;
+
+  function go(dir) {
+    if (!rendition || _flipping) return;
+    _flipping = true;
+
+    const viewer = document.getElementById('viewer');
+    const fwd = dir > 0;
+
+    // A wrapper carries the perspective so the panel gets true 3D depth.
+    const wrap = document.createElement('div');
+    wrap.style.cssText =
+      'position:absolute;inset:0;perspective:1400px;perspective-origin:50% 50%;' +
+      'pointer-events:none;z-index:50;overflow:hidden;';
+
+    const panel = document.createElement('div');
+    panel.style.cssText =
+      'position:absolute;top:0;bottom:0;' +
+      (fwd ? 'left:50%;width:50%' : 'left:0;width:50%') + ';' +
+      'background:var(--surface);' +
+      'transform-origin:' + (fwd ? '0% 50%' : '100% 50%') + ';' +
+      'transform:rotateY(0deg);' +
+      'transition:transform 0.42s cubic-bezier(0.4,0,0.2,1);' +
+      'backface-visibility:hidden;pointer-events:none;will-change:transform;';
+
+    // Fold shadow — deepest at the spine, fading out across the page.
+    const shadow = document.createElement('div');
+    shadow.style.cssText =
+      'position:absolute;inset:0;pointer-events:none;' +
+      'background:linear-gradient(' + (fwd ? 'to right' : 'to left') +
+      ',rgba(0,0,0,.26) 0%,rgba(0,0,0,.07) 10%,transparent 32%);';
+    panel.appendChild(shadow);
+
+    // Spine shadow cast on the stationary page as the other page peels away.
+    const spine = document.createElement('div');
+    spine.style.cssText =
+      'position:absolute;top:0;bottom:0;width:28px;' +
+      (fwd ? 'left:50%;transform:translateX(-100%)' : 'right:50%;transform:translateX(100%)') + ';' +
+      'pointer-events:none;' +
+      'background:linear-gradient(' + (fwd ? 'to left' : 'to right') +
+      ',rgba(0,0,0,.18) 0%,transparent 100%);' +
+      'transition:opacity 0.42s;';
+    wrap.appendChild(spine);
+
+    wrap.appendChild(panel);
+    viewer.appendChild(wrap);
+
+    requestAnimationFrame(() => {
+      panel.style.transform = 'rotateY(' + (fwd ? -180 : 180) + 'deg)';
+    });
+
+    // Navigate when the page is roughly edge-on (~40% through the flip).
+    setTimeout(() => { fwd ? rendition.next() : rendition.prev(); }, 170);
+
+    setTimeout(() => { wrap.remove(); _flipping = false; }, 450);
+  }
 
   function updateProgress(loc) {
     const cfi  = loc?.start?.cfi;
@@ -649,6 +707,21 @@
     if (rendition) rendition.themes.fontSize(_fontSize + '%');
   }
 
+  // ── Epub theme (dark / light) ──────────────────────────────────────────────
+  function applyEpubTheme() {
+    if (!rendition) return;
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches ||
+                 document.documentElement.dataset.theme === 'dark';
+    rendition.themes.register('app', {
+      'html, body': {
+        'background-color': (dark ? '#1e1b18' : '#f8f4ef') + ' !important',
+        'color':            (dark ? '#d8d4cf' : '#1a1816') + ' !important',
+      },
+    });
+    rendition.themes.select('app');
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyEpubTheme());
+
   // ── QR overlay ─────────────────────────────────────────────────────────────
   let _ovQrDrawn = false;
   function toggleQrOverlay() {
@@ -656,8 +729,11 @@
     const open = el.style.display === 'flex';
     el.style.display = open ? 'none' : 'flex';
     if (!open && !_ovQrDrawn) {
-      QRCode.toCanvas(document.getElementById('ov-canvas'), _qrUrl,
-        { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } }, () => {});
+      try {
+        new QRCode(document.getElementById('ov-canvas'), {
+          text: _qrUrl, width: 200, height: 200, colorDark: '#000000', colorLight: '#ffffff',
+        });
+      } catch (e) {}
       _ovQrDrawn = true;
     }
   }
