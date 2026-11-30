@@ -1289,16 +1289,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       _ChromeButton(
                         icon: Icons.qr_code_scanner,
                         label: 'Scan',
-                        color: theme.ink,
-                        onPressed: _openPcScanner,
-                      ),
-                      _ChromeButton(
-                        icon: Icons.computer_outlined,
-                        label: 'PC',
                         color: _pcSession?.status == PcSessionStatus.ready
                             ? Theme.of(context).colorScheme.primary
                             : theme.ink,
-                        onPressed: _openPcSession,
+                        onPressed: _openPcScanner,
                       ),
                     ],
                   ),
