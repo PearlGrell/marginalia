@@ -272,7 +272,7 @@ class _PcSessionSheetState extends State<PcSessionSheet> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Camera sheet — phone scans the QR shown at /<host>/scan
+// Full-screen QR scanner — phone scans the QR shown at /<host>/scan
 // Returns the token string when a valid Marginalia read URL is detected.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -305,46 +305,128 @@ class _PcScannerSheetState extends State<PcScannerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.65,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.md, Space.sm),
+    final size   = MediaQuery.of(context).size;
+    final finder = size.width * 0.72;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Camera
+          MobileScanner(onDetect: _onDetect),
+
+          // Dimmed overlay with a clear square cut-out
+          _ScannerOverlay(finderSize: finder),
+
+          // Top bar
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 children: [
-                  Text('Scan PC QR', style: Theme.of(context).textTheme.titleMedium),
-                  const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
+                  const Expanded(
+                    child: Text(
+                      'Scan PC QR',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(width: 48),
                 ],
               ),
             ),
-            Expanded(
+          ),
+
+          // Bottom hint
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, 0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Radii.lg),
-                  child: MobileScanner(onDetect: _onDetect),
+                padding: const EdgeInsets.only(bottom: 48),
+                child: Text(
+                  'Open $_relayHost/scan on your PC',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, Space.md, 0, Space.lg),
-              child: Text(
-                'Open $_relayHost/scan on your PC, then scan the QR',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _ScannerOverlay extends StatelessWidget {
+  const _ScannerOverlay({required this.finderSize});
+  final double finderSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _OverlayPainter(finderSize: finderSize),
+    );
+  }
+}
+
+class _OverlayPainter extends CustomPainter {
+  const _OverlayPainter({required this.finderSize});
+  final double finderSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dim   = Paint()..color = const Color(0x99000000);
+    final clear = Paint()..blendMode = BlendMode.clear;
+    final corner = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final half = finderSize / 2;
+    final rect = Rect.fromCenter(center: Offset(cx, cy), width: finderSize, height: finderSize);
+    final r = const Radius.circular(12);
+    final rr = RRect.fromRectAndRadius(rect, r);
+
+    // Dim everywhere
+    canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.drawRect(Offset.zero & size, dim);
+    canvas.drawRRect(rr, clear);
+    canvas.restore();
+
+    // Corner brackets
+    const arm = 28.0;
+    final corners = [
+      Offset(cx - half, cy - half), // top-left
+      Offset(cx + half, cy - half), // top-right
+      Offset(cx - half, cy + half), // bottom-left
+      Offset(cx + half, cy + half), // bottom-right
+    ];
+    final signs = [
+      [1.0, 1.0], [-1.0, 1.0], [1.0, -1.0], [-1.0, -1.0],
+    ];
+    for (var i = 0; i < 4; i++) {
+      final o = corners[i];
+      final sx = signs[i][0];
+      final sy = signs[i][1];
+      canvas.drawLine(o, o + Offset(sx * arm, 0), corner);
+      canvas.drawLine(o, o + Offset(0, sy * arm), corner);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

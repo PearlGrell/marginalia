@@ -354,7 +354,7 @@
 
   <div class="qr-card" id="qr-card">
     <canvas id="qr-canvas"></canvas>
-    <div class="qr-label">Session link</div>
+    <div class="qr-label" id="qr-label">Session link</div>
   </div>
 
   <div id="status-block">
@@ -430,7 +430,17 @@
 
 <script>
   // ── Token ──────────────────────────────────────────────────────────────────
-  const token = location.pathname.split('/').filter(Boolean).pop();
+  // /scan generates its own token so the page IS the session (no redirect).
+  // /read/{token} uses the token from the path.
+  const _isScan = location.pathname === '/scan' || location.pathname === '/scan/';
+  let token;
+  if (_isScan) {
+    token = Array.from({ length: 16 }, () =>
+      Math.floor(Math.random() * 256).toString(16).padStart(2, '0')
+    ).join('');
+  } else {
+    token = location.pathname.split('/').filter(Boolean).pop();
+  }
   if (!token || token === 'read') {
     setText('load-status-text', 'No session token in URL.');
     document.getElementById('status-dot').style.display = 'none';
@@ -439,11 +449,16 @@
   }
 
   // ── QR code ────────────────────────────────────────────────────────────────
-  document.getElementById('ov-url').textContent = location.href;
+  // On /scan the QR encodes the /read/{token} URL that the phone's Marginalia app scans.
+  const _qrUrl = _isScan
+    ? `${location.origin}/read/${token}`
+    : location.href;
+
+  document.getElementById('ov-url').textContent = _qrUrl;
 
   QRCode.toCanvas(
     document.getElementById('qr-canvas'),
-    location.href,
+    _qrUrl,
     { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
     err => { if (err) document.getElementById('qr-card').style.display = 'none'; }
   );
@@ -664,6 +679,11 @@
     el.style.display = 'block';
     clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+  }
+
+  // ── /scan label ────────────────────────────────────────────────────────────
+  if (_isScan) {
+    document.getElementById('qr-label').textContent = 'Scan with Marginalia on your phone';
   }
 
   // ── Go ─────────────────────────────────────────────────────────────────────

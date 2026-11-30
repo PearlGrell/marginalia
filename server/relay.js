@@ -13,16 +13,7 @@ const server = http.createServer((req, res) => {
 
   const url = new URL(req.url, 'http://localhost');
 
-  if (url.pathname === '/scan') {
-    const token = Array.from({ length: 16 }, () =>
-      Math.floor(Math.random() * 256).toString(16).padStart(2, '0')
-    ).join('');
-    res.writeHead(302, { 'Location': `/read/${token}` });
-    res.end();
-    return;
-  }
-
-  if (url.pathname === '/' || url.pathname.startsWith('/read/')) {
+  if (url.pathname === '/' || url.pathname === '/scan' || url.pathname.startsWith('/read/')) {
     const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(html);
