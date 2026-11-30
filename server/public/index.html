@@ -4,205 +4,467 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marginalia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&display=swap">
   <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     :root {
-      --bg: #faf9f7;
-      --ink: #1a1a1a;
-      --muted: #888;
-      --bar-h: 48px;
-      --font: system-ui, -apple-system, sans-serif;
+      --bg: #f4f2ef;
+      --surface: #ffffff;
+      --ink: #1b1917;
+      --muted: #6b6865;
+      --subtle: #9b9794;
+      --border: #e0ddd9;
+      --accent: #2563eb;
+      --ok: #16a34a;
+      --radius: 14px;
+      --bar-h: 52px;
+      --ui: system-ui, -apple-system, sans-serif;
+      --book: 'Lora', Georgia, serif;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #18171a; --ink: #e8e6e3; --muted: #666; }
+      :root:not([data-theme="light"]) {
+        --bg: #17150f;
+        --surface: #221f1a;
+        --ink: #ece8e3;
+        --muted: #7c7975;
+        --subtle: #5a5755;
+        --border: #2d2a24;
+        --accent: #4b80f8;
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #17150f;
+      --surface: #221f1a;
+      --ink: #ece8e3;
+      --muted: #7c7975;
+      --subtle: #5a5755;
+      --border: #2d2a24;
+      --accent: #4b80f8;
     }
 
-    html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    /* ── Loading / error screen ── */
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--ui);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Loading screen ───────────────────────────────────────────────────── */
     #loading {
       position: fixed; inset: 0;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
-      gap: 16px; padding: 32px;
-    }
-    #loading-logo { opacity: 0.15; }
-    #loading-title {
-      font-size: 15px; font-weight: 600; letter-spacing: .02em;
-      color: var(--ink); max-width: 280px; text-align: center;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    #loading-status { font-size: 13px; color: var(--muted); text-align: center; }
-    #loading-bar-wrap {
-      width: 220px; height: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent);
-      border-radius: 1px; overflow: hidden;
-    }
-    #loading-bar {
-      height: 100%; width: 0; background: var(--ink);
-      border-radius: 1px; transition: width .15s;
+      gap: 0;
+      padding: 24px 16px;
+      overflow-y: auto;
     }
 
-    /* QR code — always white bg so scanners work in dark mode too */
-    #qr-wrap {
-      background: #fff; border-radius: 10px; padding: 10px;
-      box-shadow: 0 1px 6px rgba(0,0,0,.12);
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    .brand {
+      display: flex; align-items: center; gap: 9px;
+      margin-bottom: 36px;
     }
-    #qr-wrap canvas { display: block; }
-    #qr-label { font-size: 11px; color: #888; }
+    .brand-mark { opacity: 0.25; flex-shrink: 0; }
+    .brand-name {
+      font-family: var(--book);
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    /* QR — the hero */
+    .qr-card {
+      background: #ffffff;
+      border-radius: var(--radius);
+      padding: 20px 20px 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.07), 0 6px 24px rgba(0,0,0,.07);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      margin-bottom: 28px;
+    }
+    .qr-card canvas { display: block; }
+    .qr-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #9b9794;
+    }
+
+    /* Status block */
+    #status-block {
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      max-width: 300px;
+      width: 100%;
+    }
+    #load-title {
+      font-family: var(--book);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--ink);
+      max-width: 280px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      text-wrap: balance;
+      min-height: 0;
+    }
+    #load-status-row {
+      display: flex; align-items: center; gap: 7px;
+    }
+    .dot {
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      flex-shrink: 0;
+      animation: blink 1.6s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 0.3; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+    #load-status-text {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #progress-wrap {
+      width: 220px; height: 2px;
+      background: var(--border);
+      border-radius: 1px;
+      overflow: hidden;
+      display: none;
+    }
+    #progress-bar {
+      height: 100%; width: 0;
+      background: var(--accent);
+      border-radius: 1px;
+      transition: width .2s;
+    }
 
     /* Error state */
     #error-box {
-      display: none; flex-direction: column; align-items: center; gap: 12px;
-      background: color-mix(in srgb, var(--ink) 5%, transparent);
-      border-radius: 12px; padding: 20px 24px; max-width: 320px; text-align: center;
+      display: none;
+      flex-direction: column; align-items: center; gap: 12px;
+      text-align: center; max-width: 300px;
+      padding: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
     }
-    #error-msg { font-size: 13px; color: var(--muted); }
+    .error-icon {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: #fee2e2;
+      color: #dc2626;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700;
+      flex-shrink: 0;
+    }
+    #error-msg { font-size: 13px; color: var(--muted); line-height: 1.6; }
     #btn-retry {
-      background: var(--ink); color: var(--bg); border: none; cursor: pointer;
-      font-size: 13px; font-family: var(--font); padding: 8px 20px;
-      border-radius: 20px; margin-top: 4px;
+      background: var(--ink); color: var(--bg);
+      border: none; cursor: pointer;
+      font-size: 13px; font-family: var(--ui);
+      padding: 9px 22px; border-radius: 20px;
+      transition: opacity .15s;
     }
-    #btn-retry:hover { opacity: .85; }
+    #btn-retry:hover { opacity: 0.8; }
+    #btn-retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* ── Reader ── */
-    #reader { position: fixed; inset: 0; display: none; flex-direction: column; }
+    /* ── Reader ───────────────────────────────────────────────────────────── */
+    #reader {
+      position: fixed; inset: 0;
+      display: none; flex-direction: column;
+      background: var(--bg);
+    }
 
     #top-bar {
-      height: var(--bar-h); padding: 0 12px;
-      display: flex; align-items: center; gap: 8px;
-      border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-      background: var(--bg);
-    }
-    #top-bar button {
-      background: none; border: none; cursor: pointer;
-      color: var(--ink); padding: 8px; border-radius: 8px;
-      display: flex; align-items: center; opacity: .7;
-    }
-    #top-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 6%, transparent); }
-    #book-title {
-      flex: 1; font-size: 14px; font-weight: 500;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink);
+      height: var(--bar-h);
+      display: flex; align-items: center;
+      padding: 0 6px 0 2px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      gap: 2px;
+      flex-shrink: 0;
     }
 
-    #viewer { flex: 1; overflow: hidden; position: relative; }
+    .bar-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted);
+      padding: 8px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      transition: color .15s, background .15s;
+      flex-shrink: 0;
+    }
+    .bar-btn:hover {
+      color: var(--ink);
+      background: color-mix(in srgb, var(--ink) 6%, transparent);
+    }
+    .bar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    #top-title {
+      flex: 1;
+      font-family: var(--book);
+      font-size: 14px;
+      font-style: italic;
+      color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-align: center;
+      padding: 0 4px;
+    }
+
+    .top-tools {
+      display: flex; align-items: center; gap: 0;
+      flex-shrink: 0;
+    }
+
+    .font-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted);
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-family: var(--ui);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .01em;
+      transition: color .15s, background .15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .font-btn:hover {
+      color: var(--ink);
+      background: color-mix(in srgb, var(--ink) 6%, transparent);
+    }
+    .font-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    #viewer { flex: 1; overflow: hidden; position: relative; min-height: 0; }
 
     #bottom-bar {
-      height: var(--bar-h); padding: 0 4px;
+      height: var(--bar-h);
       display: flex; align-items: center;
-      border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-      background: var(--bg);
-    }
-    #bottom-bar button {
-      background: none; border: none; cursor: pointer;
-      color: var(--ink); padding: 10px 14px; border-radius: 8px;
-      display: flex; align-items: center; opacity: .6; flex-shrink: 0;
-    }
-    #bottom-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 6%, transparent); }
-    #progress-info {
-      flex: 1; text-align: center; font-size: 12px; color: var(--muted);
-      white-space: nowrap; overflow: hidden;
+      padding: 0 4px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
     }
 
-    /* ── Banner ── */
-    #banner {
-      position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+    .nav-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      transition: color .15s, background .15s;
+      flex-shrink: 0;
+    }
+    .nav-btn:hover {
+      color: var(--ink);
+      background: color-mix(in srgb, var(--ink) 6%, transparent);
+    }
+    .nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    #progress-info-reader {
+      flex: 1; text-align: center;
+      font-size: 12px; color: var(--muted);
+      white-space: nowrap; overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── QR overlay ───────────────────────────────────────────────────────── */
+    #qr-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 100;
+      align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .ov-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 28px 28px 20px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      max-width: 90vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    }
+    .ov-title {
+      font-family: var(--book);
+      font-size: 15px;
+      color: #1b1917;
+      font-weight: 600;
+      text-align: center;
+      max-width: 220px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .ov-url {
+      font-size: 10.5px;
+      color: #9b9794;
+      font-family: monospace;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+    }
+    #btn-close-ov {
+      background: #f4f2ef; color: #1b1917;
+      border: none; cursor: pointer;
+      font-size: 13px; font-family: system-ui, sans-serif;
+      padding: 9px 24px; border-radius: 20px;
+      margin-top: 4px;
+      transition: background .15s;
+    }
+    #btn-close-ov:hover { background: #e8e5e1; }
+    #btn-close-ov:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+    /* ── Toast ────────────────────────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
       background: var(--ink); color: var(--bg);
       font-size: 13px; padding: 10px 18px; border-radius: 20px;
       white-space: nowrap; display: none; z-index: 10;
+      pointer-events: none;
     }
   </style>
 </head>
 <body>
 
-<!-- Loading / error -->
+<!-- Loading / waiting ────────────────────────────────────────────────────── -->
 <div id="loading">
-  <svg id="loading-logo" width="40" height="40" viewBox="0 0 40 40" fill="none">
-    <rect x="4" y="4" width="32" height="32" rx="4" fill="var(--ink)"/>
-    <rect x="10" y="12" width="12" height="1.5" rx=".75" fill="var(--bg)"/>
-    <rect x="10" y="16" width="20" height="1.5" rx=".75" fill="var(--bg)"/>
-    <rect x="10" y="20" width="18" height="1.5" rx=".75" fill="var(--bg)"/>
-    <rect x="10" y="24" width="14" height="1.5" rx=".75" fill="var(--bg)"/>
-  </svg>
-  <div id="loading-title">marginalia</div>
-  <div id="loading-status">Waiting for phone…</div>
-  <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
-
-  <!-- QR code — phone scans this to confirm the session -->
-  <div id="qr-wrap">
-    <canvas id="qr-canvas"></canvas>
-    <div id="qr-label">Scan with phone to connect</div>
+  <div class="brand">
+    <svg class="brand-mark" width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="18" height="18" rx="3" fill="var(--ink)"/>
+      <rect x="6" y="7" width="7" height="1" rx=".5" fill="var(--bg)"/>
+      <rect x="6" y="9.5" width="10" height="1" rx=".5" fill="var(--bg)"/>
+      <rect x="6" y="12" width="9" height="1" rx=".5" fill="var(--bg)"/>
+      <rect x="6" y="14.5" width="6" height="1" rx=".5" fill="var(--bg)"/>
+    </svg>
+    <span class="brand-name">marginalia</span>
   </div>
 
-  <!-- Error state (shown instead of bar + QR on failure) -->
+  <div class="qr-card" id="qr-card">
+    <canvas id="qr-canvas"></canvas>
+    <div class="qr-label">Session link</div>
+  </div>
+
+  <div id="status-block">
+    <div id="load-title"></div>
+    <div id="load-status-row">
+      <div class="dot" id="status-dot"></div>
+      <span id="load-status-text">Waiting for phone…</span>
+    </div>
+    <div id="progress-wrap"><div id="progress-bar"></div></div>
+  </div>
+
   <div id="error-box">
+    <div class="error-icon">!</div>
     <div id="error-msg"></div>
-    <button id="btn-retry" onclick="location.reload()">Reload</button>
+    <button id="btn-retry" onclick="location.reload()">Reload page</button>
   </div>
 </div>
 
-<!-- Reader -->
+<!-- Reader ───────────────────────────────────────────────────────────────── -->
 <div id="reader">
   <div id="top-bar">
-    <button title="Back" onclick="history.back()">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <button class="bar-btn" onclick="go(-1)" title="Previous page" aria-label="Previous page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="15 18 9 12 15 6"/>
       </svg>
     </button>
-    <div id="book-title">Loading…</div>
+    <div id="top-title">Loading…</div>
+    <div class="top-tools">
+      <button class="font-btn" onclick="changeFontSize(-1)" title="Decrease font size" aria-label="Decrease font size">A−</button>
+      <button class="font-btn" onclick="changeFontSize(1)" title="Increase font size" aria-label="Increase font size">A+</button>
+      <button class="bar-btn" onclick="toggleQrOverlay()" title="Show session QR" aria-label="Show session QR">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+          <rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none"/>
+          <rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none"/>
+          <rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none"/>
+          <path d="M15 15h1" stroke-linecap="round"/><path d="M20 15v2"/><path d="M15 20v1"/>
+          <path d="M20 20h-2v-2h2v2z" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
   </div>
+
   <div id="viewer"></div>
+
   <div id="bottom-bar">
-    <button title="Previous page" onclick="go(-1)">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <button class="nav-btn" onclick="go(-1)" title="Previous page" aria-label="Previous page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="15 18 9 12 15 6"/>
       </svg>
     </button>
-    <div id="progress-info">—</div>
-    <button title="Next page" onclick="go(1)">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div id="progress-info-reader">—</div>
+    <button class="nav-btn" onclick="go(1)" title="Next page" aria-label="Next page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="9 18 15 12 9 6"/>
       </svg>
     </button>
   </div>
 </div>
 
-<div id="banner"></div>
+<!-- QR overlay (shown while reading) ─────────────────────────────────────── -->
+<div id="qr-overlay" onclick="if(event.target===this)toggleQrOverlay()">
+  <div class="ov-card">
+    <div class="ov-title" id="ov-title"></div>
+    <canvas id="ov-canvas"></canvas>
+    <div class="ov-url" id="ov-url"></div>
+    <button id="btn-close-ov" onclick="toggleQrOverlay()">Close</button>
+  </div>
+</div>
+
+<div id="toast"></div>
 
 <script>
-  // ── Token ─────────────────────────────────────────────────────────────────
+  // ── Token ──────────────────────────────────────────────────────────────────
   const token = location.pathname.split('/').filter(Boolean).pop();
   if (!token || token === 'read') {
-    setStatus('No session token in URL.');
+    setText('load-status-text', 'No session token in URL.');
+    document.getElementById('status-dot').style.display = 'none';
+    document.getElementById('qr-card').style.display = 'none';
     throw new Error('no token');
   }
 
-  // Draw QR immediately — phone can scan at any point to confirm the URL.
+  // ── QR code ────────────────────────────────────────────────────────────────
+  document.getElementById('ov-url').textContent = location.href;
+
   QRCode.toCanvas(
     document.getElementById('qr-canvas'),
     location.href,
-    { width: 140, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
-    err => { if (err) document.getElementById('qr-wrap').style.display = 'none'; }
+    { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
+    err => { if (err) document.getElementById('qr-card').style.display = 'none'; }
   );
 
-  // ── State ─────────────────────────────────────────────────────────────────
+  // ── State ──────────────────────────────────────────────────────────────────
   let ws = null;
   let book = null;
   let rendition = null;
   const chunks = [];
   let totalChunks = 0;
   let meta = null;
-  let _epubBuffer = null; // keep for retry
+  let _epubBuffer = null;
+  let _swipeX = 0;
+  let _fontSize = 100;
 
-  // ── WebSocket ─────────────────────────────────────────────────────────────
+  // ── WebSocket ──────────────────────────────────────────────────────────────
   function connect() {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${scheme}://${location.host}/ws?token=${token}&role=client`);
 
-    ws.onopen = () => setStatus('Phone found. Waiting for book…');
+    ws.onopen = () => setText('load-status-text', 'Phone found. Waiting for book…');
 
     ws.onmessage = async (e) => {
       let msg;
@@ -212,23 +474,27 @@
         case 'meta':
           meta = msg;
           if (msg.title) {
-            document.getElementById('loading-title').textContent = msg.title;
-            document.getElementById('book-title').textContent   = msg.title;
-            document.title = msg.title;
+            document.getElementById('load-title').textContent = msg.title;
+            document.getElementById('top-title').textContent = msg.title;
+            document.getElementById('ov-title').textContent = msg.title;
+            document.title = msg.title + ' — Marginalia';
           }
-          setStatus('Receiving book…');
+          setText('load-status-text', 'Receiving book…');
+          document.getElementById('progress-wrap').style.display = 'block';
           break;
 
-        case 'chunk':
+        case 'chunk': {
           if (chunks.length === 0) totalChunks = msg.total;
           chunks.push({ index: msg.index, data: msg.data });
           const pct = Math.round(chunks.length / totalChunks * 100);
-          setStatus(`Receiving… ${pct}%`);
-          document.getElementById('loading-bar').style.width = pct + '%';
+          setText('load-status-text', `Receiving… ${pct}%`);
+          document.getElementById('progress-bar').style.width = pct + '%';
           break;
+        }
 
         case 'done':
-          setStatus('Opening book…');
+          setText('load-status-text', 'Opening book…');
+          document.getElementById('progress-bar').style.width = '100%';
           _epubBuffer = assembleChunks();
           openBook(_epubBuffer, meta?.locator);
           break;
@@ -246,14 +512,14 @@
     };
 
     ws.onclose = () => {
-      if (book) showBanner('Phone disconnected');
-      else showError('Connection closed. Reload to retry.');
+      if (book) showToast('Phone disconnected');
+      else showError('Connection closed. The session may have expired.');
     };
 
-    ws.onerror = () => showError('Could not reach the relay. Reload to retry.');
+    ws.onerror = () => showError('Could not reach the relay. Check your connection and reload.');
   }
 
-  // ── Chunk assembly ────────────────────────────────────────────────────────
+  // ── Chunk assembly ─────────────────────────────────────────────────────────
   function assembleChunks() {
     chunks.sort((a, b) => a.index - b.index);
     const arrays = chunks.map(c => {
@@ -269,15 +535,14 @@
     return out.buffer;
   }
 
-  // ── epub.js ───────────────────────────────────────────────────────────────
+  // ── epub.js ────────────────────────────────────────────────────────────────
   function openBook(arrayBuffer, locatorJson) {
     const viewer = document.getElementById('viewer');
-
     try {
       book = ePub(arrayBuffer);
     } catch (err) {
       notifyPhoneError('Could not parse EPUB: ' + err.message);
-      showError('Could not open the book. The file may be unsupported.');
+      showError('Could not open the book. The file may be unsupported or corrupted.');
       return;
     }
 
@@ -288,7 +553,8 @@
       manager: 'default',
     });
 
-    // Initial position
+    applyFontSize();
+
     let startAt = undefined;
     if (locatorJson) {
       try {
@@ -331,39 +597,58 @@
     window.addEventListener('resize', () =>
       rendition.resize(viewer.clientWidth, viewer.clientHeight));
 
-    // Show reader only after first render succeeds
     book.ready.then(() => {
       document.getElementById('loading').style.display = 'none';
-      document.getElementById('reader').style.display  = 'flex';
+      document.getElementById('reader').style.display = 'flex';
     }).catch(err => {
       notifyPhoneError('Book failed to load: ' + err.message);
       showError('Book failed to load. Try reloading.');
     });
   }
 
-  let _swipeX = 0;
   function go(dir) { if (rendition) dir > 0 ? rendition.next() : rendition.prev(); }
 
   function updateProgress(loc) {
     const cfi = loc?.start?.cfi;
     const chapter = loc?.start?.href?.split('/').pop()?.replace(/\.xhtml?$/, '') ?? '';
     const pct = cfi ? Math.round((book.locations.percentageFromCfi(cfi) || 0) * 100) : 0;
-    document.getElementById('progress-info').textContent =
-      chapter ? `${chapter} · ${pct}%` : `${pct}%`;
+    setText('progress-info-reader', chapter ? `${chapter} · ${pct}%` : `${pct}%`);
   }
 
-  // ── Helpers ───────────────────────────────────────────────────────────────
-  function setStatus(msg) {
-    document.getElementById('loading-status').textContent = msg;
+  // ── Font size ──────────────────────────────────────────────────────────────
+  function changeFontSize(delta) {
+    _fontSize = Math.min(180, Math.max(70, _fontSize + delta * 10));
+    applyFontSize();
   }
+  function applyFontSize() {
+    if (rendition) rendition.themes.fontSize(_fontSize + '%');
+  }
+
+  // ── QR overlay ─────────────────────────────────────────────────────────────
+  let _ovQrDrawn = false;
+  function toggleQrOverlay() {
+    const el = document.getElementById('qr-overlay');
+    const open = el.style.display === 'flex';
+    el.style.display = open ? 'none' : 'flex';
+    if (!open && !_ovQrDrawn) {
+      QRCode.toCanvas(
+        document.getElementById('ov-canvas'),
+        location.href,
+        { width: 200, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
+        () => {}
+      );
+      _ovQrDrawn = true;
+    }
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function setText(id, text) { document.getElementById(id).textContent = text; }
 
   function showError(msg) {
-    document.getElementById('loading-bar-wrap').style.display = 'none';
-    document.getElementById('qr-wrap').style.display = 'none';
-    const box = document.getElementById('error-box');
+    document.getElementById('qr-card').style.display = 'none';
+    document.getElementById('status-block').style.display = 'none';
     document.getElementById('error-msg').textContent = msg;
-    box.style.display = 'flex';
-    setStatus('');
+    document.getElementById('error-box').style.display = 'flex';
   }
 
   function notifyPhoneError(detail) {
@@ -372,16 +657,16 @@
     }
   }
 
-  let bannerTimer;
-  function showBanner(msg) {
-    const el = document.getElementById('banner');
+  let _toastTimer;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
     el.textContent = msg;
     el.style.display = 'block';
-    clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4000);
   }
 
-  // ── Go ────────────────────────────────────────────────────────────────────
+  // ── Go ─────────────────────────────────────────────────────────────────────
   connect();
 </script>
 </body>

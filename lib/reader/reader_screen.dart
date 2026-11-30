@@ -746,14 +746,30 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
   Future<void> _openPcSession() async {
     final book = _book;
-    final filePath = book?.filePath;
-    if (filePath == null) { _say("Book file isn't on this device."); return; }
-
-    _pcSession?.close();
+    if (book?.filePath == null) { _say("Book file isn't on this device."); return; }
     final session = await PcSession.create();
+    await _attachPcSession(session);
+  }
+
+  Future<void> _openPcScanner() async {
+    final book = _book;
+    if (book?.filePath == null) { _say("Book file isn't on this device."); return; }
+
+    final token = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const PcScannerSheet(),
+    );
+    if (token == null || !mounted) return;
+
+    final session = await PcSession.fromToken(token);
+    await _attachPcSession(session);
+  }
+
+  Future<void> _attachPcSession(PcSession session) async {
+    _pcSession?.close();
     setState(() => _pcSession = session);
 
-    // Show QR sheet.
     if (mounted) {
       showModalBottomSheet<void>(
         context: context,
@@ -761,7 +777,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       );
     }
 
-    // When PC position comes in, offer to jump there.
     session.positionUpdates.listen((cfi) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -776,7 +791,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       );
     });
 
-    // Transfer file once PC connects (runs until done, then stays open for position sync).
+    final book = _book;
+    final filePath = book?.filePath;
+    if (filePath == null) return;
+
     String? coverBase64;
     final coverPath = book?.coverPath;
     if (coverPath != null && await File(coverPath).exists()) {
@@ -1270,6 +1288,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                           color: theme.ink,
                           onPressed: _startListening,
                         ),
+                      _ChromeButton(
+                        icon: Icons.qr_code_scanner,
+                        label: 'Scan',
+                        color: theme.ink,
+                        onPressed: _openPcScanner,
+                      ),
                       _ChromeButton(
                         icon: Icons.computer_outlined,
                         label: 'PC',

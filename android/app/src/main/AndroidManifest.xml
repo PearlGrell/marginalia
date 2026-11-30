@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Project Gutenberg catalog and downloads; later, sync. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- PC scanner: QR code scan to open a book on a paired browser. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Listen: reading aloud keeps going with the screen off, with lock-screen controls. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
