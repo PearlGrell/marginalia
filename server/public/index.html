@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marginalia</title>
   <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -21,20 +22,20 @@
 
     html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); }
 
-    /* ── Loading screen ── */
+    /* ── Loading / error screen ── */
     #loading {
       position: fixed; inset: 0;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
-      gap: 20px; padding: 32px;
+      gap: 16px; padding: 32px;
     }
-    #loading svg { opacity: 0.15; }
+    #loading-logo { opacity: 0.15; }
     #loading-title {
       font-size: 15px; font-weight: 600; letter-spacing: .02em;
       color: var(--ink); max-width: 280px; text-align: center;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    #loading-status { font-size: 13px; color: var(--muted); }
+    #loading-status { font-size: 13px; color: var(--muted); text-align: center; }
     #loading-bar-wrap {
       width: 220px; height: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent);
       border-radius: 1px; overflow: hidden;
@@ -43,6 +44,29 @@
       height: 100%; width: 0; background: var(--ink);
       border-radius: 1px; transition: width .15s;
     }
+
+    /* QR code — always white bg so scanners work in dark mode too */
+    #qr-wrap {
+      background: #fff; border-radius: 10px; padding: 10px;
+      box-shadow: 0 1px 6px rgba(0,0,0,.12);
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    #qr-wrap canvas { display: block; }
+    #qr-label { font-size: 11px; color: #888; }
+
+    /* Error state */
+    #error-box {
+      display: none; flex-direction: column; align-items: center; gap: 12px;
+      background: color-mix(in srgb, var(--ink) 5%, transparent);
+      border-radius: 12px; padding: 20px 24px; max-width: 320px; text-align: center;
+    }
+    #error-msg { font-size: 13px; color: var(--muted); }
+    #btn-retry {
+      background: var(--ink); color: var(--bg); border: none; cursor: pointer;
+      font-size: 13px; font-family: var(--font); padding: 8px 20px;
+      border-radius: 20px; margin-top: 4px;
+    }
+    #btn-retry:hover { opacity: .85; }
 
     /* ── Reader ── */
     #reader { position: fixed; inset: 0; display: none; flex-direction: column; }
@@ -61,13 +85,10 @@
     #top-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 6%, transparent); }
     #book-title {
       flex: 1; font-size: 14px; font-weight: 500;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink);
     }
 
-    #viewer {
-      flex: 1; overflow: hidden; position: relative;
-    }
+    #viewer { flex: 1; overflow: hidden; position: relative; }
 
     #bottom-bar {
       height: var(--bar-h); padding: 0 4px;
@@ -78,17 +99,15 @@
     #bottom-bar button {
       background: none; border: none; cursor: pointer;
       color: var(--ink); padding: 10px 14px; border-radius: 8px;
-      display: flex; align-items: center; opacity: .6;
-      flex-shrink: 0;
+      display: flex; align-items: center; opacity: .6; flex-shrink: 0;
     }
     #bottom-bar button:hover { opacity: 1; background: color-mix(in srgb, var(--ink) 6%, transparent); }
     #progress-info {
-      flex: 1; text-align: center;
-      font-size: 12px; color: var(--muted);
+      flex: 1; text-align: center; font-size: 12px; color: var(--muted);
       white-space: nowrap; overflow: hidden;
     }
 
-    /* ── Error / disconnected banner ── */
+    /* ── Banner ── */
     #banner {
       position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
       background: var(--ink); color: var(--bg);
@@ -99,9 +118,9 @@
 </head>
 <body>
 
-<!-- Loading -->
+<!-- Loading / error -->
 <div id="loading">
-  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+  <svg id="loading-logo" width="40" height="40" viewBox="0 0 40 40" fill="none">
     <rect x="4" y="4" width="32" height="32" rx="4" fill="var(--ink)"/>
     <rect x="10" y="12" width="12" height="1.5" rx=".75" fill="var(--bg)"/>
     <rect x="10" y="16" width="20" height="1.5" rx=".75" fill="var(--bg)"/>
@@ -111,29 +130,39 @@
   <div id="loading-title">marginalia</div>
   <div id="loading-status">Waiting for phone…</div>
   <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+
+  <!-- QR code — phone scans this to confirm the session -->
+  <div id="qr-wrap">
+    <canvas id="qr-canvas"></canvas>
+    <div id="qr-label">Scan with phone to connect</div>
+  </div>
+
+  <!-- Error state (shown instead of bar + QR on failure) -->
+  <div id="error-box">
+    <div id="error-msg"></div>
+    <button id="btn-retry" onclick="location.reload()">Reload</button>
+  </div>
 </div>
 
 <!-- Reader -->
 <div id="reader">
   <div id="top-bar">
-    <button id="btn-back" title="Back" onclick="history.back()">
+    <button title="Back" onclick="history.back()">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="15 18 9 12 15 6"/>
       </svg>
     </button>
     <div id="book-title">Loading…</div>
   </div>
-
   <div id="viewer"></div>
-
   <div id="bottom-bar">
-    <button id="btn-prev" title="Previous page" onclick="go(-1)">
+    <button title="Previous page" onclick="go(-1)">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="15 18 9 12 15 6"/>
       </svg>
     </button>
     <div id="progress-info">—</div>
-    <button id="btn-next" title="Next page" onclick="go(1)">
+    <button title="Next page" onclick="go(1)">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="9 18 15 12 9 6"/>
       </svg>
@@ -144,12 +173,20 @@
 <div id="banner"></div>
 
 <script>
-  // ── Token from URL (/read/TOKEN) ──────────────────────────────────────────
+  // ── Token ─────────────────────────────────────────────────────────────────
   const token = location.pathname.split('/').filter(Boolean).pop();
   if (!token || token === 'read') {
-    document.getElementById('loading-status').textContent = 'No session token in URL.';
+    setStatus('No session token in URL.');
     throw new Error('no token');
   }
+
+  // Draw QR immediately — phone can scan at any point to confirm the URL.
+  QRCode.toCanvas(
+    document.getElementById('qr-canvas'),
+    location.href,
+    { width: 140, margin: 1, color: { dark: '#000000', light: '#ffffff' } },
+    err => { if (err) document.getElementById('qr-wrap').style.display = 'none'; }
+  );
 
   // ── State ─────────────────────────────────────────────────────────────────
   let ws = null;
@@ -158,6 +195,7 @@
   const chunks = [];
   let totalChunks = 0;
   let meta = null;
+  let _epubBuffer = null; // keep for retry
 
   // ── WebSocket ─────────────────────────────────────────────────────────────
   function connect() {
@@ -171,7 +209,6 @@
       try { msg = JSON.parse(e.data); } catch { return; }
 
       switch (msg.type) {
-
         case 'meta':
           meta = msg;
           if (msg.title) {
@@ -192,12 +229,11 @@
 
         case 'done':
           setStatus('Opening book…');
-          const buf = assembleChunks();
-          openBook(buf, meta?.locator);
+          _epubBuffer = assembleChunks();
+          openBook(_epubBuffer, meta?.locator);
           break;
 
         case 'position':
-          // Phone updated its position — sync to PC
           if (rendition && msg.locator) {
             try {
               const loc = JSON.parse(msg.locator);
@@ -206,19 +242,15 @@
             } catch {}
           }
           break;
-
-        case 'client_left':
-          // shouldn't happen (we ARE the client), ignore
-          break;
       }
     };
 
-    ws.onclose = (e) => {
+    ws.onclose = () => {
       if (book) showBanner('Phone disconnected');
-      else setStatus('Connection closed. Reload to retry.');
+      else showError('Connection closed. Reload to retry.');
     };
 
-    ws.onerror = () => setStatus('Could not connect to relay.');
+    ws.onerror = () => showError('Could not reach the relay. Reload to retry.');
   }
 
   // ── Chunk assembly ────────────────────────────────────────────────────────
@@ -240,35 +272,44 @@
   // ── epub.js ───────────────────────────────────────────────────────────────
   function openBook(arrayBuffer, locatorJson) {
     const viewer = document.getElementById('viewer');
-    const w = viewer.clientWidth;
-    const h = viewer.clientHeight;
 
-    book = ePub(arrayBuffer);
+    try {
+      book = ePub(arrayBuffer);
+    } catch (err) {
+      notifyPhoneError('Could not parse EPUB: ' + err.message);
+      showError('Could not open the book. The file may be unsupported.');
+      return;
+    }
+
     rendition = book.renderTo(viewer, {
-      width: w, height: h,
+      width: viewer.clientWidth,
+      height: viewer.clientHeight,
       spread: 'none',
       manager: 'default',
     });
 
-    // Initial position: try CFI first, fall back to progression
+    // Initial position
     let startAt = undefined;
     if (locatorJson) {
       try {
         const loc = JSON.parse(locatorJson);
         startAt = loc?.locations?.cfi ?? undefined;
         if (!startAt && loc?.locations?.progression != null) {
-          // Will seek by progression after the book loads
-          book.ready.then(() => book.locations.generate(1024)).then(() => {
-            const c = book.locations.cfiFromPercentage(loc.locations.progression);
-            if (c) rendition.display(c).catch(() => {});
-          });
-          startAt = undefined;
+          book.ready
+            .then(() => book.locations.generate(1024))
+            .then(() => {
+              const c = book.locations.cfiFromPercentage(loc.locations.progression);
+              if (c) rendition.display(c).catch(() => {});
+            });
         }
       } catch {}
     }
-    rendition.display(startAt);
 
-    // Send position back to phone on each turn
+    rendition.display(startAt).catch(err => {
+      notifyPhoneError('Could not render EPUB: ' + err.message);
+      showError('Could not render the book. Try reloading.');
+    });
+
     rendition.on('locationChanged', loc => {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const cfi = loc?.start?.cfi;
@@ -277,35 +318,31 @@
       updateProgress(loc);
     });
 
-    // Keyboard navigation
     rendition.on('keyup', e => {
       if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) rendition.next();
       if (['ArrowLeft', 'PageUp'].includes(e.key)) rendition.prev();
     });
-
-    // Swipe on mobile
     rendition.on('touchstart', e => { _swipeX = e.changedTouches[0].screenX; });
     rendition.on('touchend', e => {
       const dx = e.changedTouches[0].screenX - _swipeX;
       if (Math.abs(dx) > 40) dx < 0 ? rendition.next() : rendition.prev();
     });
 
-    // Resize
-    window.addEventListener('resize', () => {
-      rendition.resize(viewer.clientWidth, viewer.clientHeight);
-    });
+    window.addEventListener('resize', () =>
+      rendition.resize(viewer.clientWidth, viewer.clientHeight));
 
-    // Show reader
-    document.getElementById('loading').style.display = 'none';
-    document.getElementById('reader').style.display  = 'flex';
+    // Show reader only after first render succeeds
+    book.ready.then(() => {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('reader').style.display  = 'flex';
+    }).catch(err => {
+      notifyPhoneError('Book failed to load: ' + err.message);
+      showError('Book failed to load. Try reloading.');
+    });
   }
 
   let _swipeX = 0;
-
-  function go(dir) {
-    if (!rendition) return;
-    dir > 0 ? rendition.next() : rendition.prev();
-  }
+  function go(dir) { if (rendition) dir > 0 ? rendition.next() : rendition.prev(); }
 
   function updateProgress(loc) {
     const cfi = loc?.start?.cfi;
@@ -318,6 +355,21 @@
   // ── Helpers ───────────────────────────────────────────────────────────────
   function setStatus(msg) {
     document.getElementById('loading-status').textContent = msg;
+  }
+
+  function showError(msg) {
+    document.getElementById('loading-bar-wrap').style.display = 'none';
+    document.getElementById('qr-wrap').style.display = 'none';
+    const box = document.getElementById('error-box');
+    document.getElementById('error-msg').textContent = msg;
+    box.style.display = 'flex';
+    setStatus('');
+  }
+
+  function notifyPhoneError(detail) {
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'error', message: detail }));
+    }
   }
 
   let bannerTimer;

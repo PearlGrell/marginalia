@@ -16,6 +16,16 @@ const _chunkSize = 32 * 1024; // 32 KB
 
 enum PcSessionStatus { waiting, connected, transferring, ready, error }
 
+extension PcSessionStatusLabel on PcSessionStatus {
+  String get label => switch (this) {
+    PcSessionStatus.waiting      => 'Waiting for PC…',
+    PcSessionStatus.connected    => 'PC connected — sending book…',
+    PcSessionStatus.transferring => 'Sending book to PC…',
+    PcSessionStatus.ready        => 'Ready — reading on PC',
+    PcSessionStatus.error        => 'PC reported an error',
+  };
+}
+
 class PcSession {
   PcSession._({required this.token, required WebSocketChannel channel})
       : _channel = channel {
@@ -31,10 +41,12 @@ class PcSession {
   final _clientJoined       = Completer<void>();
 
   PcSessionStatus _status = PcSessionStatus.waiting;
+  String? _errorMessage;
 
   Stream<PcSessionStatus> get statusUpdates   => _statusController.stream;
   Stream<String>          get positionUpdates => _positionController.stream;
   PcSessionStatus         get status          => _status;
+  String?                 get errorMessage    => _errorMessage;
 
   static String get _scheme => _relayHost.startsWith('localhost') ? 'ws' : 'wss';
   String get link => '${_scheme == 'ws' ? 'http' : 'https'}://$_relayHost/read/$token';
@@ -62,6 +74,9 @@ class PcSession {
       case 'position':
         final cfi = msg['cfi'] as String?;
         if (cfi != null && !_positionController.isClosed) _positionController.add(cfi);
+      case 'error':
+        _errorMessage = msg['message'] as String?;
+        _emit(PcSessionStatus.error);
       case 'client_left':
         _emit(PcSessionStatus.waiting);
     }
@@ -165,13 +180,13 @@ class _PcSessionSheetState extends State<PcSessionSheet> {
     super.dispose();
   }
 
-  String get _statusText => switch (_status) {
-    PcSessionStatus.waiting      => 'Waiting for PC…',
-    PcSessionStatus.connected    => 'PC connected — sending book…',
-    PcSessionStatus.transferring => 'Sending book to PC…',
-    PcSessionStatus.ready        => 'Ready — reading on PC',
-    PcSessionStatus.error        => 'Connection error',
-  };
+  String get _statusText {
+    if (_status == PcSessionStatus.error) {
+      final detail = widget.session.errorMessage;
+      return detail != null ? 'Error: $detail' : _status.label;
+    }
+    return _status.label;
+  }
 
   @override
   Widget build(BuildContext context) {
